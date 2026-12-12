@@ -14,14 +14,15 @@ follow-up emails, and it remembers what each customer said before.
 
 ## Built with
 
-React, Vite and the Gemini API.
+React, Vite, a Vercel function and the Gemini API.
 
 ## Run it locally
 
 ```bash
 npm install
-echo "VITE_GEMINI_API_KEY=your-key" > .env
+echo "GEMINI_API_KEY=your-key" > .env
 npm run dev
 ```
 
-`VITE_` values are visible to anyone who opens the site, so use a restricted key for demos only.
+The key stays on the server: the browser talks to `api/gemini.js`, which calls Gemini. On Vercel, set `GEMINI_API_KEY` in the
+project settings. Never give it a `VITE_` name, because those values can end up in the public website.

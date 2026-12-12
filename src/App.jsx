@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 
 // ─── CONFIG ───────────────────────────────────────────────────
-const GEMINI_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 const MODELS = { flash: "gemini-2.5-flash", pro: "gemini-2.5-flash" };
 const VALID_USER = { id: "test_01", pass: "test@1234", name: "Arjun Kapoor", role: "Senior Sales Executive" };
 
@@ -28,27 +27,15 @@ function detectTask(msg) {
 
 // ─── GEMINI API ───────────────────────────────────────────────
 async function callGemini({ model, systemPrompt, history, userMessage, onChunk }) {
-  console.log("Model:", model);
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`;
   const contents = [
     ...(history || []).map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
     { role: "user", parts: [{ text: userMessage }] },
   ];
   const t0 = performance.now();
-  const res = await fetch(url, {
+  const res = await fetch("/api/gemini", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: { temperature: 0.75, maxOutputTokens: 2048, topP: 0.95 },
-      safetySettings: [
-        { category: "HARM_CATEGORY_HARASSMENT",        threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_HATE_SPEECH",       threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
-      ],
-    }),
+    body: JSON.stringify({ model, systemPrompt, contents }),
   });
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
@@ -60,7 +47,7 @@ async function callGemini({ model, systemPrompt, history, userMessage, onChunk }
   if (!full) {
     const reason = data?.candidates?.[0]?.finishReason;
     if (reason === "SAFETY") throw new Error("Blocked by safety filter. Try rephrasing.");
-    throw new Error("Empty response. Check API key permissions at aistudio.google.com");
+    throw new Error("The AI sent an empty answer. Please try again.");
   }
   if (onChunk) {
     const words = full.split(" ");
@@ -1064,8 +1051,7 @@ function Chat({ customers, setCustomers, ac, setAC, setAuditLogs, nav }) {
       setAuditLogs(p=>[{ id:`l${Date.now()}`, ts:new Date().toISOString(), customer:customer.name, customerId:customer.id, taskType, model:result.model, tier:route.tier, reason:route.reason, latency:result.latency, totalTokens:result.totalTokens, inputTokens:result.inputTokens, outputTokens:result.outputTokens, costINR:result.costINR },...p].slice(0,300));
     } catch (err) {
       let em = err.message;
-      if (em.includes("API_KEY")||em.includes("400")||em.includes("403")) em="API key invalid. Get a valid key from aistudio.google.com and update GEMINI_KEY in the file.";
-      else if (em.includes("fetch")||em.includes("Failed")) em="Network error. Make sure the app is running via npm start and your internet is connected.";
+      if (em.includes("fetch")||em.includes("Failed")) em="Network error. Check your internet and try again.";
       setMsgs(p=>[...p,{ id:`e${Date.now()}`, role:"assistant", content:`**Error:** ${em}`, ts:new Date().toISOString(), error:true }]);
     }
     setStreaming(false); setStreamTxt(""); setRouteInfo(null);
